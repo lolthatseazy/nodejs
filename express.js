@@ -29,7 +29,7 @@ ExecutorENV.CoreGui = cloneref(game:GetService("CoreGui"))
 
 LocalPlayer.CharacterAdded:Connect(function(Character)
     ExecutorENV.Character = Character
-    ExecutorENV.Humanoid = Character:WaitForChild("Humanoid")
+    ExecutorENV.Humanoid = Character:WaitForChild("Humanoid", 9e9)
     ExecutorENV.HumanoidRootPart = Character:WaitForChild("HumanoidRootPart", 9e9)
 end)
 
@@ -231,7 +231,7 @@ if not gethui or not gethui() then
     ExecutorENV.GetHUI = GetHUI
 end
 
-if not getdeletedactors and not get_deleted_actors and getactorstates then
+if not getdeletedactors and not get_deleted_actors and getactorstates then -- Volt Fix
     local GetDeletedActors = function()
         local ActorStates = assert(getactorstates(), "No active actor state")
         
@@ -287,3 +287,117 @@ end
 ExecutorENV.IY = function()
     loadstring(game:HttpGet("https://raw.githubusercontent.com/EdgeIY/infiniteyield/refs/heads/master/source"))()
 end
+
+
+-- ACTOR LIB - Dorblx
+
+local DisableConnections = {
+    LocalPlayer.ChildAdded,
+    LocalPlayer.childAdded,
+    
+    LocalPlayer.DescendantAdded,
+    LocalPlayer.descendantAdded,
+
+    Players.DescendantAdded,
+    Players.descendantAdded,
+
+    game.DescendantAdded,
+    game.descendantAdded,
+
+    -- ON REMOVE CONNS
+
+    LocalPlayer.ChildRemoved,
+    LocalPlayer.childRemoved,
+    LocalPlayer.DescendantRemoving,
+    LocalPlayer.descendantRemoving,
+
+    Players.DescendantRemoving,
+    Players.descendantRemoving,
+
+    game.DescendantRemoving,
+    game.descendantRemoving
+}
+
+local GenerateString = function()
+    local str = ""
+    for i = 1, math.random(5, 24) do
+        str = str .. string.char(math.random(32, 126))
+    end
+    return str
+end
+
+getgenv().ActorLib = {
+    CreateActor = newcclosure(function(self, SafeMode: boolean) -- SafeMode = Disable Conns
+        local Loader = Instance.new("Backpack")
+        Loader.Name = (SafeMode and GenerateString() or Loader.Name)
+        
+        local Actor = Instance.new("Actor", Loader)
+        Actor.Name = "Script Loader"
+        
+        local Initializer = game:FindFirstChild("PlayerScriptsLoader", true) or game:FindFirstChild("Animate", true)
+
+        if Initializer.Name == "Animate" then
+            if not Initializer.Enabled or not Initializer:FindFirstChild("PlayEmote") or not Initializer.PlayEmote:IsA("BindableFunction") then
+                Initializer = nil
+            end
+        end
+        
+        if not Initializer then
+            return nil, "Failed to get Init Script"
+        end
+        
+        Initializer = Initializer:Clone()
+
+        Initializer.Parent = Actor -- Make actor Active
+
+        local ConnsToReEnable = {}
+
+        if SafeMode then -- TODO: disable in actors too
+            for _,c in DisableConnections do
+                for _,v in getconnections(c) do
+                    if v.Enabled then
+                        table.insert(ConnsToReEnable, v)
+                        v:Disable()
+                    end
+                end
+            end
+        end
+
+        Loader.Parent = LocalPlayer -- Makes Backpack be able to load scripts
+        Loader.Parent = (SafeMode and CoreGui or nil)
+        
+        Actor.Parent = nil
+        
+        Loader:Destroy()
+
+        for _,v in ConnsToReEnable do
+            v:Enable()
+        end
+
+        table.clear(ConnsToReEnable)
+
+        Initializer.Enabled = false
+        Initializer:Destroy()
+        
+        table.insert(self._activeActors, Actor)
+        
+        return Actor
+    end, "CreateActor"),
+    
+    Run = newcclosure(function(self, Script: string, SafeMode: boolean, ActorToUse: Actor?, DontReUseActors: boolean)
+        local RandomActor = ActorToUse or self._activeActors[math.random(1, (#self._activeActors > 0 and #self._activeActors or 1))] or self:CreateActor(SafeMode)
+        if not RandomActor then
+            return error("Failed to get Actor", 0)
+        end
+        
+        local s, err = pcall(run_on_actor, RandomActor, Script)
+        
+        if not s and err:lower():find("actor is not active") then
+            return error("Failed to initialize actor", 0)
+        end
+        
+        return s, err
+    end, "Run"),
+    
+    _activeActors = {}
+}

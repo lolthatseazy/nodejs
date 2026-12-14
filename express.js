@@ -326,7 +326,7 @@ local GenerateString = function()
     return str
 end
 
-getgenv().ActorLib = {
+ExecutorENV.ActorLib = {
     CreateActor = newcclosure(function(self, SafeMode: boolean) -- SafeMode = Disable Conns
         local Loader = Instance.new("Backpack")
         Loader.Name = (SafeMode and GenerateString() or Loader.Name)
